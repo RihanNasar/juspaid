@@ -1,0 +1,59 @@
+services:
+  telegram-bot:
+    build: .
+    container_name: juspaid-telegram-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./docs:/app/docs:ro
+      - ./data:/app/data
+      - ./conversations:/app/conversations
+      - ./logs:/app/logs
+    command: ["uv", "run", "main.py"]
+
+  whatsapp-bot:
+    build: .
+    container_name: juspaid-whatsapp-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${WHATSAPP_WEBHOOK_PORT:-5000}:5000"
+    volumes:
+      - ./docs:/app/docs:ro
+      - ./data:/app/data
+      - ./conversations:/app/conversations
+      - ./logs:/app/logs
+    command: ["uv", "run", "whatsapp_main.py"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  scheduler:
+    build: .
+    container_name: juspaid-scheduler
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./docs:/app/docs:ro
+      - ./data:/app/data
+      - ./conversations:/app/conversations
+      - ./logs:/app/logs
+    command: ["uv", "run", "scheduler.py"]
+
+  # One-off ingestion (run manually after adding PDFs or forcing a re-index):
+  #   docker compose run --rm ingest
+  ingest:
+    build: .
+    profiles: ["ingest"]
+    env_file:
+      - .env
+    volumes:
+      - ./docs:/app/docs:ro
+      - ./data:/app/data
+    command: ["uv", "run", "ingest.py"]
